@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — Code Karma</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <!-- Loading overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Signing you in...</p>
+  </div>
+
+  <div class="auth-page">
+    <div class="auth-card">
+      <!-- Header -->
+      <div class="auth-header">
+        <div class="auth-logo">CK</div>
+        <h1>Welcome back</h1>
+        <p>Login to your Code Karma account</p>
+      </div>
+
+      <!-- Alert -->
+      <div class="alert alert-error hidden" id="auth-alert">
+        ❌ <span id="alert-msg"></span>
+      </div>
+
+      <!-- Login Form (FR-02) -->
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input
+            type="email"
+            id="email"
+            placeholder="yourname@jiit.ac.in"
+            required
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            placeholder="Your password"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+
+        <!-- Forgot password link (FR-15) -->
+        <div style="text-align:right; margin-bottom:18px;">
+          <a href="#" id="forgot-link" style="font-size:0.82rem;">Forgot password?</a>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn">
+          🔐 Login
+        </button>
+      </form>
+
+      <hr class="divider"/>
+      <p class="text-center" style="font-size:0.875rem; color:var(--text-muted);">
+        New to Code Karma?
+        <a href="register.html">Create an account →</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Forgot Password Modal -->
+  <div class="modal-overlay hidden" id="forgot-modal">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header">
+        <span class="modal-title">🔑 Reset Password</span>
+        <button class="modal-close" onclick="document.getElementById('forgot-modal').classList.add('hidden')">✕</button>
+      </div>
+      <p style="font-size:0.875rem; color:var(--text-muted); margin-bottom:16px;">
+        Enter your registered email. We'll send a password reset link via Firebase. (FR-15)
+      </p>
+      <div class="alert alert-success hidden" id="reset-success">
+        ✅ Reset link sent! Check your inbox.
+      </div>
+      <div class="alert alert-error hidden" id="reset-error">
+        ❌ <span id="reset-err-msg"></span>
+      </div>
+      <div class="form-group">
+        <label for="reset-email">Email Address</label>
+        <input type="email" id="reset-email" placeholder="yourname@jiit.ac.in"/>
+      </div>
+      <button class="btn btn-primary btn-full" id="reset-btn" onclick="sendReset()">
+        Send Reset Link
+      </button>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+
+  <script>
+    // ─── Redirect if already logged in ───
+    auth.onAuthStateChanged(user => {
+      if (user) window.location.href = 'dashboard.html';
+      else hideLoading();
+    });
+
+    // ─── Login Form Submit (FR-02 / UC-02) ───
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearFieldErrors(document.getElementById('login-form'));
+      document.getElementById('auth-alert').classList.add('hidden');
+
+      const email    = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const btn      = document.getElementById('login-btn');
+
+      if (!validateEmail(email)) {
+        showFieldError(document.getElementById('email'), 'Please enter a valid email.');
+        return;
+      }
+      if (!password) {
+        showFieldError(document.getElementById('password'), 'Password is required.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Logging in...';
+      showLoading('Signing you in...');
+
+      try {
+        // Firebase Auth login (UC-02 step 3)
+        await auth.signInWithEmailAndPassword(email, password);
+        // onAuthStateChanged will handle redirect to dashboard (UC-02 step 7)
+        showToast('Login successful! Welcome back 👋', 'success');
+
+      } catch (err) {
+        hideLoading();
+        btn.disabled = false;
+        btn.innerHTML = '🔐 Login';
+        const alertEl = document.getElementById('auth-alert');
+        alertEl.classList.remove('hidden');
+        // Generic message to prevent email enumeration (UC-02 alt flow 3a)
+        document.getElementById('alert-msg').textContent = firebaseErrorMessage(err.code);
+      }
+    });
+
+    // ─── Forgot Password Link (FR-15) ───
+    document.getElementById('forgot-link').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('forgot-modal').classList.remove('hidden');
+      document.getElementById('reset-success').classList.add('hidden');
+      document.getElementById('reset-error').classList.add('hidden');
+    });
+
+    // ─── Send Password Reset Email (FR-15) ───
+    async function sendReset() {
+      const email  = document.getElementById('reset-email').value.trim();
+      const btn    = document.getElementById('reset-btn');
+      const succEl = document.getElementById('reset-success');
+      const errEl  = document.getElementById('reset-error');
+
+      succEl.classList.add('hidden');
+      errEl.classList.add('hidden');
+
+      if (!validateEmail(email)) {
+        errEl.classList.remove('hidden');
+        document.getElementById('reset-err-msg').textContent = 'Please enter a valid email address.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Sending...';
+
+      try {
+        // Firebase sends reset email (FR-15)
+        await auth.sendPasswordResetEmail(email);
+        succEl.classList.remove('hidden');
+        btn.innerHTML = '✅ Sent!';
+      } catch (err) {
+        errEl.classList.remove('hidden');
+        document.getElementById('reset-err-msg').textContent = firebaseErrorMessage(err.code);
+        btn.disabled = false;
+        btn.innerHTML = 'Send Reset Link';
+      }
+    }
+  </script>
+</body>
+</html>

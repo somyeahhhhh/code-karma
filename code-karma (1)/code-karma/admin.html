@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Panel — Code Karma</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .admin-tabs { display:flex; gap:4px; margin-bottom:24px; background:var(--bg2); padding:6px; border-radius:var(--radius-lg); border:1px solid var(--border); width:fit-content; }
+    .admin-tab  { padding:8px 18px; border-radius:var(--radius); font-size:0.875rem; font-weight:600; cursor:pointer; color:var(--text-dim); background:transparent; border:none; font-family:var(--font-ui); transition:all var(--transition); }
+    .admin-tab.active { background:var(--bg3); color:var(--text); }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+    .analytics-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:24px; }
+    .table-wrap { overflow-x:auto; }
+    .action-cell { display:flex; gap:6px; }
+  </style>
+</head>
+<body class="page-wrapper">
+
+  <!-- Loading -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Loading admin panel...</p>
+  </div>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="dashboard.html" class="navbar-brand">
+        <div class="logo-icon">CK</div>Code Karma
+      </a>
+      <ul class="navbar-nav" id="user-nav" style="display:none">
+        <li><a href="dashboard.html">🏠 Dashboard</a></li>
+        <li><a href="submit.html">📤 Submit</a></li>
+        <li><a href="review.html">📝 Review</a></li>
+        <li><a href="karma.html">⚡ Karma</a></li>
+        <li><a href="admin.html" id="nav-admin" class="active">🛡 Admin</a></li>
+        <li><span class="karma-badge" id="nav-karma">⚡ 0 karma</span></li>
+        <li><a href="#" onclick="logout();return false;" style="color:var(--red);">
+          Logout (<span id="nav-username"></span>)
+        </a></li>
+      </ul>
+      <ul class="navbar-nav hidden" id="guest-nav"></ul>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+
+      <div class="page-header">
+        <h1>🛡 Admin Panel</h1>
+        <p>Platform management: submissions, users, and analytics. (FR-13)</p>
+      </div>
+
+      <!-- ─── Analytics Cards (FR-13) ─── -->
+      <div class="analytics-grid" id="analytics-grid">
+        <div class="stat-card">
+          <div class="stat-label">👤 Total Users</div>
+          <div class="stat-value" id="stat-users">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">📤 Total Submissions</div>
+          <div class="stat-value" id="stat-total-subs">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">📝 Total Reviews</div>
+          <div class="stat-value" id="stat-total-reviews">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">⚡ Karma Awarded</div>
+          <div class="stat-value" id="stat-total-karma">—</div>
+        </div>
+      </div>
+
+      <!-- ─── Tabs ─── -->
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="switchTab('tab-submissions')">📤 Submissions</button>
+        <button class="admin-tab"        onclick="switchTab('tab-users')">👤 Users</button>
+        <button class="admin-tab"        onclick="switchTab('tab-reviews')">📝 Reviews</button>
+        <button class="admin-tab"        onclick="switchTab('tab-make-admin')">🔑 Make Admin</button>
+      </div>
+
+      <!-- ── TAB: All Submissions ── -->
+      <div id="tab-submissions" class="tab-panel active">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">📤 All Submissions</span>
+            <button class="btn btn-secondary btn-sm" onclick="loadSubmissions()">🔄 Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Language</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                  <th>Reviews</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="subs-table-body">
+                <tr><td colspan="6" style="text-align:center;color:var(--text-muted);">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: Users ── -->
+      <div id="tab-users" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">👤 All Users</span>
+            <button class="btn btn-secondary btn-sm" onclick="loadUsers()">🔄 Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Karma</th>
+                  <th>Joined</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body">
+                <tr><td colspan="6" style="text-align:center;color:var(--text-muted);">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: Reviews ── -->
+      <div id="tab-reviews" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">📝 All Reviews</span>
+            <button class="btn btn-secondary btn-sm" onclick="loadReviews()">🔄 Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Submission ID</th>
+                  <th>Rating</th>
+                  <th>Karma Awarded</th>
+                  <th>Upvotes</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="reviews-table-body">
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: Make Admin ── -->
+      <div id="tab-make-admin" class="tab-panel">
+        <div class="card" style="max-width:500px;">
+          <div class="card-title" style="margin-bottom:16px;">🔑 Promote User to Admin</div>
+          <p style="font-size:0.875rem;color:var(--text-muted);margin-bottom:18px;">
+            Enter the email of a user to grant them admin privileges. They will be able to access this panel.
+          </p>
+          <div class="alert alert-success hidden" id="admin-success"></div>
+          <div class="alert alert-error hidden"   id="admin-error"></div>
+          <div class="form-group">
+            <label for="admin-email">User Email</label>
+            <input type="email" id="admin-email" placeholder="user@jiit.ac.in"/>
+          </div>
+          <button class="btn btn-primary" onclick="makeAdmin()">🔑 Make Admin</button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Code Karma &copy; 2025–26 | JIIT Noida, Batch F4 | Admin Panel</p>
+  </footer>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+
+  <script>
+    function escHtml(str) {
+      return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // ─── Init: admin-only page ───
+    initPage({
+      requireAuth:  true,
+      requireAdmin: true,
+      onReady: async (user, profile) => {
+        await Promise.all([
+          loadAnalytics(),
+          loadSubmissions(),
+        ]);
+      }
+    });
+
+    // ─── Tab Switch ───
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      event.currentTarget.classList.add('active');
+
+      // Lazy-load tab data
+      if (tabId === 'tab-submissions') loadSubmissions();
+      if (tabId === 'tab-users')       loadUsers();
+      if (tabId === 'tab-reviews')     loadReviews();
+    }
+
+    // ─── Analytics (FR-13) ───
+    async function loadAnalytics() {
+      try {
+        const [usersSnap, subsSnap, revSnap, txSnap] = await Promise.all([
+          db.collection('users').get(),
+          db.collection('submissions').get(),
+          db.collection('reviews').get(),
+          db.collection('karmaTransactions').get()
+        ]);
+
+        document.getElementById('stat-users').textContent         = usersSnap.size;
+        document.getElementById('stat-total-subs').textContent    = subsSnap.size;
+        document.getElementById('stat-total-reviews').textContent  = revSnap.size;
+
+        let totalKarma = 0;
+        txSnap.forEach(d => { totalKarma += (d.data().pointsAwarded || 0); });
+        document.getElementById('stat-total-karma').textContent = totalKarma;
+      } catch (e) { console.error(e); }
+    }
+
+    // ─── All Submissions Table (FR-13) ───
+    async function loadSubmissions() {
+      const tbody = document.getElementById('subs-table-body');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center"><div class="spinner"></div></td></tr>';
+      try {
+        const snap = await db.collection('submissions').orderBy('submissionDate','desc').limit(50).get();
+        if (snap.empty) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">No submissions found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = snap.docs.map(doc => {
+          const d = doc.data();
+          return `
+          <tr>
+            <td style="font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(d.title)}</td>
+            <td>${langTag(d.programmingLanguage)}</td>
+            <td>${statusTag(d.status)}</td>
+            <td>${formatDate(d.submissionDate)}</td>
+            <td>${d.reviewCount || 0}</td>
+            <td>
+              <div class="action-cell">
+                <button class="btn btn-danger btn-sm" onclick="flagSubmission('${doc.id}', '${escHtml(d.title)}')">
+                  🚩 Flag & Remove
+                </button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--red);">Error loading. Ensure Firestore index on submissionDate.</td></tr>';
+        console.error(e);
+      }
+    }
+
+    // ─── Flag & Delete Submission (FR-13, TC-15) ───
+    async function flagSubmission(subId, title) {
+      if (!confirm(`Flag and remove submission "${title}"? This cannot be undone.`)) return;
+      try {
+        // Log admin action
+        await db.collection('adminLogs').add({
+          action:      'flag_submission',
+          submissionId: subId,
+          adminUID:    currentUser.uid,
+          timestamp:   firebase.firestore.FieldValue.serverTimestamp(),
+          note:        `Flagged by admin: ${currentProfile.displayName}`
+        });
+        // Delete submission
+        await db.collection('submissions').doc(subId).delete();
+        showToast('Submission flagged and removed.', 'success');
+        loadSubmissions();
+        loadAnalytics();
+      } catch (e) {
+        showToast('Error removing submission: ' + e.message, 'error');
+      }
+    }
+
+    // ─── All Users Table (FR-13) ───
+    async function loadUsers() {
+      const tbody = document.getElementById('users-table-body');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center"><div class="spinner"></div></td></tr>';
+      try {
+        const snap = await db.collection('users').orderBy('karmaBalance','desc').get();
+        tbody.innerHTML = snap.docs.map(doc => {
+          const d = doc.data();
+          return `
+          <tr>
+            <td style="font-weight:600;">${escHtml(d.displayName)}</td>
+            <td style="font-family:var(--font-code);font-size:0.8rem;">${escHtml(d.email)}</td>
+            <td><span class="tag ${d.role === 'admin' ? 'tag-reviewed' : 'tag-pending'}">${d.role}</span></td>
+            <td class="text-amber" style="font-family:var(--font-code);">⚡ ${d.karmaBalance || 0}</td>
+            <td>${formatDate(d.joinDate)}</td>
+            <td>
+              <div class="action-cell">
+                <button class="btn btn-danger btn-sm" onclick="disableUser('${doc.id}', '${escHtml(d.displayName)}')">
+                  🚫 Disable
+                </button>
+              </div>
+            </td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--red);">Error loading users.</td></tr>';
+        console.error(e);
+      }
+    }
+
+    // ─── Disable User (FR-13) — sets role to 'disabled' in Firestore ───
+    async function disableUser(uid, name) {
+      if (uid === currentUser.uid) { showToast("You can't disable yourself.", 'error'); return; }
+      if (!confirm(`Disable account for "${name}"? They will lose access.`)) return;
+      try {
+        await db.collection('users').doc(uid).update({ role: 'disabled' });
+        await db.collection('adminLogs').add({
+          action:    'disable_user',
+          targetUID: uid,
+          adminUID:  currentUser.uid,
+          timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        showToast(`User "${name}" has been disabled.`, 'success');
+        loadUsers();
+      } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+      }
+    }
+
+    // ─── All Reviews Table (FR-13) ───
+    async function loadReviews() {
+      const tbody = document.getElementById('reviews-table-body');
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center"><div class="spinner"></div></td></tr>';
+      try {
+        const snap = await db.collection('reviews').orderBy('reviewDate','desc').limit(50).get();
+        if (snap.empty) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No reviews yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = snap.docs.map(doc => {
+          const d = doc.data();
+          return `
+          <tr>
+            <td style="font-family:var(--font-code);font-size:0.8rem;">${(d.submissionId||'').slice(0,10)}...</td>
+            <td class="text-amber">${starDisplay(d.overallRating)}</td>
+            <td style="font-family:var(--font-code);">+${d.karmaAwarded} pts</td>
+            <td>${d.upvoteCount || 0}</td>
+            <td>${formatDate(d.reviewDate)}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--red);">Error loading reviews.</td></tr>';
+        console.error(e);
+      }
+    }
+
+    // ─── Make Admin ───
+    async function makeAdmin() {
+      const email   = document.getElementById('admin-email').value.trim();
+      const succEl  = document.getElementById('admin-success');
+      const errEl   = document.getElementById('admin-error');
+      succEl.classList.add('hidden');
+      errEl.classList.add('hidden');
+
+      if (!validateEmail(email)) {
+        errEl.classList.remove('hidden');
+        errEl.textContent = '❌ Please enter a valid email.';
+        return;
+      }
+      try {
+        const snap = await db.collection('users').where('email','==',email).get();
+        if (snap.empty) {
+          errEl.classList.remove('hidden');
+          errEl.textContent = '❌ No user found with that email.';
+          return;
+        }
+        await snap.docs[0].ref.update({ role: 'admin' });
+        succEl.classList.remove('hidden');
+        succEl.textContent = `✅ ${email} is now an admin.`;
+        document.getElementById('admin-email').value = '';
+      } catch (e) {
+        errEl.classList.remove('hidden');
+        errEl.textContent = '❌ Error: ' + e.message;
+      }
+    }
+  </script>
+</body>
+</html>

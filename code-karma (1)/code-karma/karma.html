@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Karma Profile — Code Karma</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .karma-hero {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 32px;
+      display: flex; align-items: center; gap: 28px; margin-bottom: 28px;
+    }
+    .karma-big-num {
+      font-family: var(--font-code); font-size: 4rem;
+      font-weight: 800; color: var(--amber); letter-spacing: -0.04em; line-height: 1;
+    }
+    .karma-hero-info { flex: 1; }
+    .karma-hero-info h2 { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
+    .karma-hero-info p  { color: var(--text-muted); font-size: 0.875rem; }
+    .tier-progress-label {
+      display: flex; justify-content: space-between;
+      font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body class="page-wrapper">
+
+  <!-- Loading -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Loading karma profile...</p>
+  </div>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="dashboard.html" class="navbar-brand">
+        <div class="logo-icon">CK</div>Code Karma
+      </a>
+      <ul class="navbar-nav" id="user-nav" style="display:none">
+        <li><a href="dashboard.html">🏠 Dashboard</a></li>
+        <li><a href="submit.html">📤 Submit</a></li>
+        <li><a href="review.html">📝 Review</a></li>
+        <li><a href="karma.html" class="active">⚡ Karma</a></li>
+        <li><a href="admin.html" id="nav-admin" class="hidden">🛡 Admin</a></li>
+        <li><span class="karma-badge" id="nav-karma">⚡ 0 karma</span></li>
+        <li><a href="#" onclick="logout();return false;" style="color:var(--red);">
+          Logout (<span id="nav-username"></span>)
+        </a></li>
+      </ul>
+      <ul class="navbar-nav hidden" id="guest-nav"></ul>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+
+      <div class="page-header">
+        <h1>⚡ Karma Profile</h1>
+        <p>Your karma balance, tier progress, transaction history, and the platform leaderboard.</p>
+      </div>
+
+      <!-- ─── Karma Hero Card ─── -->
+      <div class="karma-hero" id="karma-hero">
+        <div>
+          <div class="karma-big-num" id="karma-big">0</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;font-family:var(--font-code);">
+            KARMA POINTS
+          </div>
+        </div>
+        <div class="karma-hero-info">
+          <div style="margin-bottom:10px;">
+            <span id="tier-badge-display" class="tier-badge tier-bronze">🥉 Bronze Reviewer</span>
+          </div>
+          <div class="tier-progress-label">
+            <span id="tier-current-label">0 pts</span>
+            <span id="tier-next-label">Next: Silver at 51 pts</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="tier-progress-fill" style="width:0%"></div>
+          </div>
+          <p style="margin-top:12px;font-size:0.82rem;color:var(--text-muted);">
+            Reviews given: <strong id="reviews-given">0</strong> &nbsp;|&nbsp;
+            Upvotes received: <strong id="upvotes-received">0</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- ─── Two Column: History + Leaderboard ─── -->
+      <div class="two-col">
+
+        <!-- Karma History (FR-11) -->
+        <div>
+          <div class="card-header" style="padding:0;border:none;margin-bottom:14px;">
+            <span class="card-title">📜 Karma History</span>
+          </div>
+          <div id="karma-history-list">
+            <div class="empty-state">
+              <span class="empty-icon">⚡</span>
+              <p>No karma transactions yet. Start reviewing code!</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Leaderboard (FR-09) -->
+        <div>
+          <div class="card-header" style="padding:0;border:none;margin-bottom:14px;">
+            <span class="card-title">🏆 Leaderboard</span>
+            <span style="font-size:0.75rem;color:var(--text-muted);">Top 10 by karma</span>
+          </div>
+          <div id="leaderboard-list">
+            <div class="empty-state">
+              <span class="empty-icon">🏆</span>
+              <p>Leaderboard loading...</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ─── Karma Formula Info Box ─── -->
+      <div class="card mt-3" style="border-color:var(--amber-dim);">
+        <div class="card-title" style="margin-bottom:12px;">⚡ How Karma is Calculated (FR-08)</div>
+        <div style="font-family:var(--font-code);background:var(--bg3);padding:16px;border-radius:var(--radius);font-size:0.85rem;color:var(--amber);line-height:2;">
+          karma = min(5 + floor(totalFeedbackChars / 50), 15)<br/>
+          <span style="color:var(--text-muted);">// 5 base points + 1 point per 50 characters of feedback</span><br/>
+          <span style="color:var(--text-muted);">// Maximum 15 points per review</span><br/>
+          <span style="color:var(--text-muted);">// +3 bonus karma when your review is upvoted (FR-10)</span>
+        </div>
+        <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
+          <div style="text-align:center;padding:10px;background:var(--bg3);border-radius:var(--radius);">
+            <div style="font-family:var(--font-code);font-size:1.1rem;font-weight:700;color:var(--amber);">5 pts</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Base per review</div>
+          </div>
+          <div style="text-align:center;padding:10px;background:var(--bg3);border-radius:var(--radius);">
+            <div style="font-family:var(--font-code);font-size:1.1rem;font-weight:700;color:var(--amber);">+1 pt</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Per 50 chars</div>
+          </div>
+          <div style="text-align:center;padding:10px;background:var(--bg3);border-radius:var(--radius);">
+            <div style="font-family:var(--font-code);font-size:1.1rem;font-weight:700;color:var(--amber);">15 pts</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Max per review</div>
+          </div>
+          <div style="text-align:center;padding:10px;background:var(--bg3);border-radius:var(--radius);">
+            <div style="font-family:var(--font-code);font-size:1.1rem;font-weight:700;color:var(--amber);">+3 pts</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Per upvote</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Code Karma &copy; 2025–26 | JIIT Noida, Batch F4</p>
+  </footer>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+
+  <script>
+    function escHtml(str) {
+      return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    initPage({
+      requireAuth: true,
+      onReady: async (user, profile) => {
+        renderKarmaHero(profile);
+        await Promise.all([
+          loadKarmaHistory(user.uid),
+          loadLeaderboard(user.uid),
+          loadStats(user.uid)
+        ]);
+      }
+    });
+
+    // ─── Karma Hero Section ───
+    function renderKarmaHero(profile) {
+      const pts  = profile.karmaBalance || 0;
+      const tier = karmaTier(pts);
+
+      document.getElementById('karma-big').textContent = pts;
+
+      // Tier badge
+      const badgeEl = document.getElementById('tier-badge-display');
+      badgeEl.className   = 'tier-badge ' + tier.cls;
+      badgeEl.textContent = tier.icon + ' ' + tier.label + ' Reviewer';
+
+      // Progress bar toward next tier
+      document.getElementById('tier-current-label').textContent = pts + ' pts';
+      if (tier.next) {
+        const prevPts  = { Silver: 51, Gold: 201, Platinum: 500 };
+        const base     = prevPts[tier.next] || 0;
+        const range    = tier.nextPts - base;
+        const progress = Math.max(0, pts - base);
+        const pct      = Math.min((progress / range) * 100, 100);
+        document.getElementById('tier-next-label').textContent   = `Next: ${tier.next} at ${tier.nextPts} pts`;
+        document.getElementById('tier-progress-fill').style.width = pct + '%';
+      } else {
+        document.getElementById('tier-next-label').textContent    = '🏆 Platinum — Max Tier!';
+        document.getElementById('tier-progress-fill').style.width = '100%';
+      }
+    }
+
+    // ─── Karma History (FR-11) ───
+    async function loadKarmaHistory(uid) {
+      try {
+        const snap = await db.collection('karmaTransactions')
+          .where('userId', '==', uid)
+          .orderBy('timestamp', 'desc')
+          .limit(20)
+          .get();
+
+        if (snap.empty) return;
+
+        const icons = { review_submitted: '📝', review_upvoted: '👍', bonus: '🎁' };
+        const html = `<div class="karma-log">` + snap.docs.map(doc => {
+          const d = doc.data();
+          return `
+          <div class="karma-entry">
+            <span class="karma-amount positive">+${d.pointsAwarded}</span>
+            <span class="karma-desc">${icons[d.eventType] || '⚡'} ${escHtml(d.description)}</span>
+            <span class="karma-date">${formatDateTime(d.timestamp)}</span>
+          </div>`;
+        }).join('') + `</div>`;
+
+        document.getElementById('karma-history-list').innerHTML = html;
+      } catch (e) {
+        console.error(e);
+        document.getElementById('karma-history-list').innerHTML =
+          '<div class="alert alert-error">Error loading history. Make sure Firestore indexes are created.</div>';
+      }
+    }
+
+    // ─── Leaderboard (FR-09) — top 10 by karmaBalance ───
+    async function loadLeaderboard(currentUID) {
+      try {
+        const snap = await db.collection('users')
+          .orderBy('karmaBalance', 'desc')
+          .limit(10)
+          .get();
+
+        if (snap.empty) {
+          document.getElementById('leaderboard-list').innerHTML =
+            '<div class="empty-state"><span class="empty-icon">🏆</span><p>No users yet.</p></div>';
+          return;
+        }
+
+        let rank = 0;
+        let currentUserInTop10 = false;
+        const html = snap.docs.map(doc => {
+          rank++;
+          const d = doc.data();
+          if (doc.id === currentUID) currentUserInTop10 = true;
+          const rankCls = rank <= 3 ? `rank-${rank}` : 'rank-other';
+          const isCurrent = doc.id === currentUID;
+          return `
+          <div class="leaderboard-item ${isCurrent ? 'current-user' : ''}">
+            <div class="rank-num ${rankCls}">${rank}</div>
+            <div class="rank-name">
+              ${escHtml(d.displayName || 'Anonymous')}
+              ${isCurrent ? ' <span style="font-size:0.7rem;color:var(--amber);">(you)</span>' : ''}
+            </div>
+            <div class="rank-karma">⚡ ${d.karmaBalance || 0}</div>
+          </div>`;
+        }).join('');
+
+        document.getElementById('leaderboard-list').innerHTML = html;
+
+        // If current user is not in top 10, find their rank
+        if (!currentUserInTop10) {
+          const allSnap = await db.collection('users')
+            .where('karmaBalance', '>', (currentProfile?.karmaBalance || 0))
+            .get();
+          const myRank = allSnap.size + 1;
+          document.getElementById('leaderboard-list').innerHTML += `
+            <div style="text-align:center;padding:10px;font-size:0.8rem;color:var(--text-muted);">
+              ··· Your rank: <strong class="text-amber">#${myRank}</strong> ···
+            </div>`;
+        }
+      } catch (e) {
+        console.error(e);
+        document.getElementById('leaderboard-list').innerHTML =
+          '<div class="alert alert-error">Error loading leaderboard. Make sure Firestore indexes are created.</div>';
+      }
+    }
+
+    // ─── Load extra stats ───
+    async function loadStats(uid) {
+      try {
+        const reviewSnap = await db.collection('reviews').where('reviewerUID','==',uid).get();
+        document.getElementById('reviews-given').textContent = reviewSnap.size;
+
+        let totalUpvotes = 0;
+        reviewSnap.forEach(doc => { totalUpvotes += (doc.data().upvoteCount || 0); });
+        document.getElementById('upvotes-received').textContent = totalUpvotes;
+      } catch (e) { console.error(e); }
+    }
+  </script>
+</body>
+</html>

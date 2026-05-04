@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Register — Code Karma</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <!-- Loading overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Creating your account...</p>
+  </div>
+
+  <div class="auth-page">
+    <div class="auth-card">
+      <!-- Header -->
+      <div class="auth-header">
+        <div class="auth-logo">CK</div>
+        <h1>Create Account</h1>
+        <p>Join the peer code review community</p>
+      </div>
+
+      <!-- Alert box (hidden by default) -->
+      <div class="alert alert-error hidden" id="auth-alert">
+        ❌ <span id="alert-msg"></span>
+      </div>
+
+      <!-- Registration Form (FR-01) -->
+      <form id="register-form" novalidate>
+
+        <div class="form-group">
+          <label for="display-name">Display Name</label>
+          <input
+            type="text"
+            id="display-name"
+            placeholder="e.g. Ragya Jain"
+            maxlength="40"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="email">Institutional Email</label>
+          <input
+            type="email"
+            id="email"
+            placeholder="yourname@jiit.ac.in"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            placeholder="Min 8 chars, 1 uppercase, 1 digit, 1 special"
+            required
+          />
+          <!-- Live password strength hint -->
+          <p class="char-count" id="pw-hint" style="text-align:left;">
+            Must include: uppercase • digit • special character • 8+ chars
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label for="confirm-password">Confirm Password</label>
+          <input
+            type="password"
+            id="confirm-password"
+            placeholder="Re-enter your password"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="register-btn">
+          🚀 Create Account
+        </button>
+      </form>
+
+      <hr class="divider"/>
+      <p class="text-center" style="font-size:0.875rem; color:var(--text-muted);">
+        Already have an account?
+        <a href="login.html">Login here →</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs (compat v9) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+
+  <script>
+    // ─── If already logged in, skip to dashboard ───
+    auth.onAuthStateChanged(user => {
+      if (user) window.location.href = 'dashboard.html';
+      else hideLoading();
+    });
+
+    // ─── Password strength hint ───
+    document.getElementById('password').addEventListener('input', function () {
+      const pw  = this.value;
+      const ok  = validatePassword(pw);
+      const hint = document.getElementById('pw-hint');
+      hint.style.color = ok ? 'var(--green)' : 'var(--text-muted)';
+      hint.textContent  = ok
+        ? '✅ Password strength: Good'
+        : 'Must include: uppercase • digit • special character • 8+ chars';
+    });
+
+    // ─── Register Form Submit (FR-01) ───
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      clearFieldErrors(document.getElementById('register-form'));
+      document.getElementById('auth-alert').classList.add('hidden');
+
+      const displayName = document.getElementById('display-name').value.trim();
+      const email       = document.getElementById('email').value.trim();
+      const password    = document.getElementById('password').value;
+      const confirm     = document.getElementById('confirm-password').value;
+      const btn         = document.getElementById('register-btn');
+
+      // ── Client-side validation ──
+      let hasError = false;
+
+      if (!displayName) {
+        showFieldError(document.getElementById('display-name'), 'Display name is required.');
+        hasError = true;
+      }
+      if (!validateEmail(email)) {
+        showFieldError(document.getElementById('email'), 'Please enter a valid email address.');
+        hasError = true;
+      }
+      if (!validatePassword(password)) {
+        showFieldError(document.getElementById('password'),
+          'Password must be at least 8 characters with 1 uppercase, 1 digit, and 1 special character.');
+        hasError = true;
+      }
+      if (password !== confirm) {
+        showFieldError(document.getElementById('confirm-password'), 'Passwords do not match.');
+        hasError = true;
+      }
+      if (hasError) return;
+
+      // ── Firebase Registration ──
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Creating account...';
+      showLoading('Creating your account...');
+
+      try {
+        // Step 1: Create Firebase Auth account
+        const cred = await auth.createUserWithEmailAndPassword(email, password);
+        const user  = cred.user;
+
+        // Step 2: Update Firebase display name
+        await user.updateProfile({ displayName });
+
+        // Step 3: Create Firestore user profile document (FR-01, UC-01 step 6)
+        await createUserProfile(user, { displayName });
+
+        // Step 4: Redirect to dashboard
+        showToast('Account created successfully! Welcome to Code Karma 🎉', 'success');
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 800);
+
+      } catch (err) {
+        hideLoading();
+        btn.disabled = false;
+        btn.innerHTML = '🚀 Create Account';
+        const alertEl = document.getElementById('auth-alert');
+        alertEl.classList.remove('hidden');
+        document.getElementById('alert-msg').textContent = firebaseErrorMessage(err.code);
+      }
+    });
+  </script>
+</body>
+</html>

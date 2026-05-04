@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Review Queue — Code Karma</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .review-interface { display:none; }
+    .queue-view       { display:block; }
+    .feedback-count {
+      background: var(--bg3); border-radius: var(--radius); padding: 10px 14px;
+      font-size: 0.82rem; color: var(--text-muted); margin-top: 8px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .feedback-progress { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+    .feedback-progress-fill { height:100%; background: linear-gradient(90deg, var(--amber-dim), var(--amber)); border-radius:3px; transition: width 0.3s; }
+    .karma-preview {
+      background: var(--amber-glow); border: 1px solid var(--amber-dim);
+      border-radius: var(--radius); padding: 12px 16px;
+      display: flex; align-items: center; gap: 10px; margin-top: 10px;
+    }
+    .karma-preview-pts { font-family: var(--font-code); font-size: 1.5rem; font-weight: 800; color: var(--amber); }
+  </style>
+</head>
+<body class="page-wrapper">
+
+  <!-- Loading -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Loading review queue...</p>
+  </div>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="dashboard.html" class="navbar-brand">
+        <div class="logo-icon">CK</div>Code Karma
+      </a>
+      <ul class="navbar-nav" id="user-nav" style="display:none">
+        <li><a href="dashboard.html">🏠 Dashboard</a></li>
+        <li><a href="submit.html">📤 Submit</a></li>
+        <li><a href="review.html" class="active">📝 Review</a></li>
+        <li><a href="karma.html">⚡ Karma</a></li>
+        <li><a href="admin.html" id="nav-admin" class="hidden">🛡 Admin</a></li>
+        <li><span class="karma-badge" id="nav-karma">⚡ 0 karma</span></li>
+        <li><a href="#" onclick="logout();return false;" style="color:var(--red);">
+          Logout (<span id="nav-username"></span>)
+        </a></li>
+      </ul>
+      <ul class="navbar-nav hidden" id="guest-nav"></ul>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+
+      <!-- ══════════════════════════════════════
+           VIEW 1: REVIEW QUEUE (FR-05)
+      ══════════════════════════════════════ -->
+      <div id="queue-view" class="queue-view">
+        <div class="page-header">
+          <h1>📝 Review Queue</h1>
+          <p>Review any submission to earn karma points.</p>
+        </div>
+
+        <!-- Assigned to me -->
+        <div style="margin-bottom:28px;">
+          <div class="card-header" style="padding:0;border:none;margin-bottom:14px;">
+            <span class="card-title">⭐ Assigned to Me</span>
+            <span style="font-size:0.8rem;color:var(--text-muted);">Submissions you were specifically picked to review</span>
+          </div>
+          <div id="assigned-queue-list">
+            <div class="empty-state">
+              <span class="empty-icon">🎉</span>
+              <p>No assigned reviews right now.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- All open submissions -->
+        <div>
+          <div class="card-header" style="padding:0;border:none;margin-bottom:14px;">
+            <span class="card-title">🌐 All Open Submissions</span>
+            <span style="font-size:0.8rem;color:var(--text-muted);">Browse and review any peer's submission</span>
+          </div>
+          <div id="all-queue-list">
+            <div class="empty-state">
+              <span class="empty-icon">📭</span>
+              <p>No open submissions yet.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ══════════════════════════════════════
+           VIEW 2: REVIEW INTERFACE (FR-06)
+      ══════════════════════════════════════ -->
+      <div id="review-interface" class="review-interface">
+
+        <!-- Back button -->
+        <div style="margin-bottom:20px;">
+          <button class="btn btn-ghost btn-sm" onclick="showQueue()">← Back to Queue</button>
+        </div>
+
+        <div class="page-header">
+          <h1>📝 Write Review</h1>
+          <p id="review-sub-title" style="color:var(--text-muted);">Loading submission...</p>
+        </div>
+
+        <div class="alert alert-error hidden" id="review-alert">❌ <span id="review-alert-msg"></span></div>
+
+        <!-- Two-column: Code | Form -->
+        <div class="review-layout">
+
+          <!-- LEFT: Code Display -->
+          <div>
+            <div class="card-header" style="padding:0;border:none;margin-bottom:10px;">
+              <span class="card-title">💻 Submission Code</span>
+              <span id="code-lang-tag"></span>
+            </div>
+            <div class="code-block" id="code-display">Loading code...</div>
+
+            <div style="margin-top:16px;" class="card">
+              <div class="card-title" style="margin-bottom:10px;">📋 Problem Description</div>
+              <p id="problem-desc" style="font-size:0.875rem;color:var(--text-dim);line-height:1.7;"></p>
+            </div>
+          </div>
+
+          <!-- RIGHT: Review Form (FR-06) -->
+          <div>
+            <form id="review-form" novalidate>
+              <input type="hidden" id="review-submission-id"/>
+              <input type="hidden" id="review-reviewer-uid"/>
+
+              <div class="card" style="margin-bottom:16px;">
+                <div class="card-title" style="margin-bottom:14px;">⭐ Overall Rating</div>
+                <!-- Star Rating Widget (FR-06: 1-5 stars) -->
+                <div class="star-rating" id="star-rating">
+                  <input type="radio" name="rating" id="s5" value="5"/><label for="s5" title="5 stars">★</label>
+                  <input type="radio" name="rating" id="s4" value="4"/><label for="s4" title="4 stars">★</label>
+                  <input type="radio" name="rating" id="s3" value="3"/><label for="s3" title="3 stars">★</label>
+                  <input type="radio" name="rating" id="s2" value="2"/><label for="s2" title="2 stars">★</label>
+                  <input type="radio" name="rating" id="s1" value="1"/><label for="s1" title="1 star">★</label>
+                </div>
+                <p style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">
+                  Select a rating from 1 (poor) to 5 (excellent)
+                </p>
+              </div>
+
+              <div class="card">
+                <div class="card-title" style="margin-bottom:14px;">💬 Structured Feedback</div>
+
+                <!-- Readability (FR-06) -->
+                <div class="form-group">
+                  <label for="readability">Readability</label>
+                  <textarea id="readability" rows="3"
+                    placeholder="Comment on variable names, code structure, formatting, clarity..."
+                    oninput="updateFeedbackCounter()"></textarea>
+                </div>
+
+                <!-- Efficiency (FR-06) -->
+                <div class="form-group">
+                  <label for="efficiency">Efficiency</label>
+                  <textarea id="efficiency" rows="3"
+                    placeholder="Discuss algorithmic complexity, redundant operations, optimization opportunities..."
+                    oninput="updateFeedbackCounter()"></textarea>
+                </div>
+
+                <!-- Correctness (FR-06) -->
+                <div class="form-group">
+                  <label for="correctness">Correctness</label>
+                  <textarea id="correctness" rows="3"
+                    placeholder="Point out logical errors, edge cases, or potential bugs..."
+                    oninput="updateFeedbackCounter()"></textarea>
+                </div>
+
+                <!-- Documentation (FR-06) -->
+                <div class="form-group">
+                  <label for="documentation">Documentation</label>
+                  <textarea id="documentation" rows="3"
+                    placeholder="Comment on inline comments, function docstrings, overall explanation..."
+                    oninput="updateFeedbackCounter()"></textarea>
+                </div>
+
+                <!-- Live feedback length + Karma preview (FR-08) -->
+                <div class="feedback-count">
+                  <span>📊 Total feedback:</span>
+                  <div class="feedback-progress">
+                    <div class="feedback-progress-fill" id="feedback-bar" style="width:0%"></div>
+                  </div>
+                  <span id="feedback-chars">0 chars</span>
+                </div>
+                <div class="karma-preview">
+                  <span>⚡ Karma you'll earn:</span>
+                  <span class="karma-preview-pts" id="karma-preview">5</span>
+                  <span style="font-size:0.8rem;color:var(--text-muted);">pts (max 15)</span>
+                </div>
+
+                <div style="margin-top:18px;">
+                  <button type="submit" class="btn btn-primary btn-full" id="review-submit-btn">
+                    ✅ Submit Review & Earn Karma
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Code Karma &copy; 2025–26 | JIIT Noida, Batch F4</p>
+  </footer>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+
+  <script>
+    function escHtml(str) {
+      return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    initPage({
+      requireAuth: true,
+      onReady: async (user, profile) => {
+        // Check if a specific submission ID is in the URL
+        const params = new URLSearchParams(window.location.search);
+        const subId  = params.get('id');
+        if (subId) {
+          await openReview(subId, user.uid);
+        } else {
+          await loadReviewQueue(user.uid);
+        }
+      }
+    });
+
+    // ─── Show Queue / Show Interface toggles ───
+    function showQueue() {
+      document.getElementById('queue-view').style.display      = 'block';
+      document.getElementById('review-interface').style.display = 'none';
+      history.replaceState(null, '', 'review.html');
+    }
+    function showInterface() {
+      document.getElementById('queue-view').style.display      = 'none';
+      document.getElementById('review-interface').style.display = 'block';
+    }
+
+    // ─── Build a submission card HTML ───
+    function submissionCard(id, d, badge) {
+      return `
+        <div class="submission-item">
+          <div class="submission-info">
+            <div class="submission-title">
+              ${escHtml(d.title)}
+              ${badge ? `<span class="tag tag-assigned" style="margin-left:8px;font-size:0.7rem;">${badge}</span>` : ''}
+            </div>
+            <div class="submission-meta">
+              ${langTag(d.programmingLanguage)}
+              <span class="meta-item">📅 ${formatDate(d.submissionDate)}</span>
+              <span class="meta-item">📄 ${d.codeContent ? d.codeContent.length : 0} chars</span>
+              <span class="meta-item">💬 ${d.reviewCount || 0} review(s)</span>
+            </div>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-top:6px;line-height:1.5;">
+              ${escHtml((d.problemDescription || '').slice(0, 120))}...
+            </p>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openReview('${id}', currentUser.uid)">
+            Review Now →
+          </button>
+        </div>`;
+    }
+
+    // ─── Load Review Queue — Assigned + All Open (FR-05) ───
+    async function loadReviewQueue(uid) {
+
+      // ── Section 1: Assigned to me ──
+      try {
+        const assignedSnap = await db.collection('submissions')
+          .where('reviewerUIDs', 'array-contains', uid)
+          .orderBy('submissionDate', 'desc')
+          .get();
+
+        const assignedItems = [];
+        for (const doc of assignedSnap.docs) {
+          const d = doc.data();
+          const revSnap = await db.collection('reviews')
+            .where('submissionId', '==', doc.id)
+            .where('reviewerUID',  '==', uid)
+            .get();
+          if (revSnap.empty) {
+            assignedItems.push({ id: doc.id, data: d });
+          }
+        }
+
+        if (assignedItems.length > 0) {
+          document.getElementById('assigned-queue-list').innerHTML =
+            `<div class="submission-list">` +
+            assignedItems.map(({ id, data: d }) => submissionCard(id, d, '⭐ Assigned')).join('') +
+            `</div>`;
+        }
+      } catch (e) {
+        console.error('Assigned queue error:', e);
+        document.getElementById('assigned-queue-list').innerHTML =
+          '<div class="alert alert-error">Failed to load assigned reviews.</div>';
+      }
+
+      // ── Section 2: All open submissions (excluding own) ──
+      try {
+        const allSnap = await db.collection('submissions')
+          .where('status', 'in', ['pending_review', 'under_review'])
+          .orderBy('submissionDate', 'desc')
+          .get();
+
+        const allItems = [];
+        for (const doc of allSnap.docs) {
+          const d = doc.data();
+          // Skip own submissions
+          if (d.submitterUID === uid) continue;
+          // Skip if already reviewed by this user
+          const revSnap = await db.collection('reviews')
+            .where('submissionId', '==', doc.id)
+            .where('reviewerUID',  '==', uid)
+            .get();
+          if (revSnap.empty) {
+            allItems.push({ id: doc.id, data: d });
+          }
+        }
+
+        if (allItems.length > 0) {
+          document.getElementById('all-queue-list').innerHTML =
+            `<div class="submission-list">` +
+            allItems.map(({ id, data: d }) => submissionCard(id, d, null)).join('') +
+            `</div>`;
+        }
+      } catch (e) {
+        console.error('All submissions error:', e);
+        document.getElementById('all-queue-list').innerHTML =
+          '<div class="alert alert-error">Failed to load submissions.</div>';
+      }
+    }
+
+    // ─── Open Review Interface for a Submission (UC-04 steps 2-3) ───
+    async function openReview(submissionId, uid) {
+      showInterface();
+      document.getElementById('code-display').textContent = 'Loading...';
+      document.getElementById('review-submission-id').value = submissionId;
+
+      try {
+        // Check if already reviewed
+        const alreadyReviewed = await db.collection('reviews')
+          .where('submissionId', '==', submissionId)
+          .where('reviewerUID',  '==', uid)
+          .get();
+
+        if (!alreadyReviewed.empty) {
+          document.getElementById('review-alert').classList.remove('hidden');
+          document.getElementById('review-alert-msg').textContent =
+            'You have already submitted a review for this submission.';
+          document.getElementById('review-submit-btn').disabled = true;
+          return;
+        }
+
+        const doc = await db.collection('submissions').doc(submissionId).get();
+        if (!doc.exists) {
+          document.getElementById('code-display').textContent = 'Submission not found.';
+          return;
+        }
+
+        const d = doc.data();
+        document.getElementById('review-sub-title').textContent = d.title;
+        document.getElementById('code-lang-tag').innerHTML       = langTag(d.programmingLanguage);
+        document.getElementById('code-display').textContent      = d.codeContent || '// No code found';
+        document.getElementById('problem-desc').textContent      = d.problemDescription || '';
+        document.getElementById('review-reviewer-uid').value     = uid;
+
+        history.replaceState(null, '', `review.html?id=${submissionId}`);
+      } catch (e) {
+        console.error(e);
+        document.getElementById('code-display').textContent = 'Error loading submission.';
+      }
+    }
+
+    // ─── Live Karma Preview Counter (FR-08) ───
+    function updateFeedbackCounter() {
+      const totalText = [
+        document.getElementById('readability').value,
+        document.getElementById('efficiency').value,
+        document.getElementById('correctness').value,
+        document.getElementById('documentation').value
+      ].join(' ');
+
+      const chars  = totalText.trim().length;
+      const karma  = Math.min(5 + Math.floor(chars / 50), 15);
+      const pct    = Math.min((chars / 500) * 100, 100);
+
+      document.getElementById('feedback-chars').textContent = chars + ' chars';
+      document.getElementById('karma-preview').textContent  = karma;
+      document.getElementById('feedback-bar').style.width   = pct + '%';
+    }
+
+    // ─── Review Form Submit (FR-06, FR-07, FR-08, UC-04) ───
+    document.getElementById('review-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      document.getElementById('review-alert').classList.add('hidden');
+
+      const submissionId    = document.getElementById('review-submission-id').value;
+      const reviewerUID     = document.getElementById('review-reviewer-uid').value;
+      const ratingEl        = document.querySelector('input[name="rating"]:checked');
+      const readability     = document.getElementById('readability').value.trim();
+      const efficiency      = document.getElementById('efficiency').value.trim();
+      const correctness     = document.getElementById('correctness').value.trim();
+      const documentation   = document.getElementById('documentation').value.trim();
+      const btn             = document.getElementById('review-submit-btn');
+
+      // ── Validation (UC-04 alt flow 4a) ──
+      if (!ratingEl) {
+        document.getElementById('review-alert').classList.remove('hidden');
+        document.getElementById('review-alert-msg').textContent =
+          'Please select a rating before submitting.';
+        return;
+      }
+
+      const overallRating  = parseInt(ratingEl.value);
+      const totalFeedback  = [readability, efficiency, correctness, documentation].join(' ').trim();
+
+      // Non-blocking warning for very short feedback (UC-04 alt flow 4b)
+      if (totalFeedback.length < 50) {
+        const proceed = confirm(
+          'Your review seems brief. Consider providing more detailed feedback for better karma. Continue anyway?'
+        );
+        if (!proceed) return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Submitting review...';
+
+      try {
+        // ── Karma Computation (FR-08) ──
+        // Formula: min(5 + floor(totalChars/50), 15)
+        const karmaPoints = computeKarma(totalFeedback);
+
+        // ── Batch Write: review doc + karma update (UC-04 steps 7-9) ──
+        const batch    = db.batch();
+        const revRef   = db.collection('reviews').doc();
+        const userRef  = db.collection('users').doc(reviewerUID);
+        const subRef   = db.collection('submissions').doc(submissionId);
+        const txRef    = db.collection('karmaTransactions').doc();
+
+        // Write review document (FR-07: reviewerUID stored internally, not shown to author)
+        batch.set(revRef, {
+          reviewId:            revRef.id,
+          submissionId,
+          reviewerUID,                    // stored internally (FR-07)
+          overallRating,
+          readabilityComment:  readability,
+          efficiencyComment:   efficiency,
+          correctnessComment:  correctness,
+          documentationComment:documentation,
+          karmaAwarded:        karmaPoints,
+          reviewDate:          firebase.firestore.FieldValue.serverTimestamp(),
+          upvoteCount:         0,
+          upvotedBy:           {}
+        });
+
+        // Update reviewer's karma balance (FR-08)
+        batch.update(userRef, {
+          karmaBalance: firebase.firestore.FieldValue.increment(karmaPoints),
+          reviewCount:  firebase.firestore.FieldValue.increment(1)
+        });
+
+        // Log karma transaction (FR-11)
+        batch.set(txRef, {
+          transactionId: txRef.id,
+          userId:        reviewerUID,
+          eventType:     'review_submitted',
+          pointsAwarded: karmaPoints,
+          referenceId:   revRef.id,
+          description:   `Review submitted for submission ${submissionId.slice(0,8).toUpperCase()}`,
+          timestamp:     firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        // Update submission review count + status
+        batch.update(subRef, {
+          reviewCount: firebase.firestore.FieldValue.increment(1),
+          status:      'reviewed'
+        });
+
+        await batch.commit();
+
+        // ── Success (UC-04 step 10) ──
+        showToast(`✅ Review submitted! You earned +${karmaPoints} karma points ⚡`, 'success', 5000);
+
+        // Update navbar karma
+        if (currentProfile) {
+          currentProfile.karmaBalance = (currentProfile.karmaBalance || 0) + karmaPoints;
+          document.getElementById('nav-karma').textContent = '⚡ ' + currentProfile.karmaBalance + ' karma';
+        }
+
+        // Show success state
+        document.getElementById('review-form').innerHTML = `
+          <div class="card" style="text-align:center; padding:40px;">
+            <div style="font-size:2.5rem; margin-bottom:16px;">🎉</div>
+            <h3 style="font-size:1.2rem; margin-bottom:10px;">Review Submitted!</h3>
+            <p style="color:var(--text-muted); margin-bottom:20px;">
+              You earned <strong class="text-amber">+${karmaPoints} karma points</strong> for this review.
+            </p>
+            <button class="btn btn-primary" onclick="showQueue(); loadReviewQueue(currentUser.uid)">
+              ← Back to Queue
+            </button>
+          </div>`;
+
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+        btn.innerHTML = '✅ Submit Review & Earn Karma';
+        document.getElementById('review-alert').classList.remove('hidden');
+        document.getElementById('review-alert-msg').textContent =
+          'Failed to submit review. Please try again. (' + (err.message || '') + ')';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Code Karma — Peer Code Review Platform</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .hero {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 40px 24px;
+      background: radial-gradient(ellipse at 50% 0%, rgba(245,166,35,0.08) 0%, transparent 60%);
+    }
+    .hero-inner { max-width: 680px; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--amber-glow); border: 1px solid var(--amber-dim);
+      color: var(--amber); padding: 6px 14px; border-radius: 20px;
+      font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; margin-bottom: 28px;
+    }
+    .hero h1 {
+      font-size: clamp(2.4rem, 6vw, 3.8rem);
+      font-weight: 800; letter-spacing: -0.04em;
+      line-height: 1.12; margin-bottom: 20px;
+    }
+    .hero h1 span { color: var(--amber); }
+    .hero p {
+      font-size: 1.05rem; color: var(--text-dim);
+      line-height: 1.7; margin-bottom: 36px; max-width: 520px; margin-left: auto; margin-right: auto;
+    }
+    .hero-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .features {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px; max-width: 900px; margin: 0 auto 60px; padding: 0 24px;
+    }
+    .feature-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 24px;
+      transition: border-color var(--transition), transform var(--transition);
+    }
+    .feature-card:hover { border-color: var(--amber-dim); transform: translateY(-3px); }
+    .feature-icon { font-size: 1.8rem; margin-bottom: 12px; display: block; }
+    .feature-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.6; }
+    .section-title { text-align: center; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 32px; }
+  </style>
+</head>
+<body>
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="index.html" class="navbar-brand">
+        <div class="logo-icon">CK</div>
+        Code Karma
+      </a>
+      <ul class="navbar-nav">
+        <li><a href="login.html">Login</a></li>
+        <li><a href="register.html" class="btn btn-primary btn-sm">Get Started →</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-badge">⚡ JIIT Noida &nbsp;|&nbsp; Batch F4 &nbsp;|&nbsp; 2025–26</div>
+      <h1>Learn to code.<br/><span>Learn to review.</span></h1>
+      <p>
+        Code Karma is a peer-driven code review platform built for academic environments.
+        Submit your code, get structured anonymous feedback from peers, and earn
+        karma points for every quality review you write.
+      </p>
+      <div class="hero-btns">
+        <a href="register.html" class="btn btn-primary">🚀 Get Started Free</a>
+        <a href="login.html"    class="btn btn-ghost">Login →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section style="padding-bottom: 60px;">
+    <h2 class="section-title">Everything you need to level up</h2>
+    <div class="features">
+      <div class="feature-card">
+        <span class="feature-icon">📤</span>
+        <h3>Submit Your Code</h3>
+        <p>Upload code in C, C++, Java, Python, or JavaScript with full context and problem description.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">👁️</span>
+        <h3>Anonymous Peer Reviews</h3>
+        <p>Get structured feedback on readability, efficiency, correctness, and documentation — all anonymously.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">⚡</span>
+        <h3>Earn Karma Points</h3>
+        <p>5 base points + 1 per 50 chars of feedback, capped at 15. Quality reviews = more karma.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">🏆</span>
+        <h3>Live Leaderboard</h3>
+        <p>See where you rank among peers. Bronze → Silver → Gold → Platinum tiers await.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">👍</span>
+        <h3>Upvote Great Reviews</h3>
+        <p>Found a review helpful? Upvote it to award the reviewer 3 bonus karma points.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">🛡️</span>
+        <h3>Admin Dashboard</h3>
+        <p>Faculty can monitor submissions, flag content, manage users, and view analytics.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <p>Code Karma &copy; 2025–26 &nbsp;|&nbsp; JIIT Noida, Batch F4 &nbsp;|&nbsp; Prof. Neeraj Pathak</p>
+    <p style="margin-top:6px;">Ragya Jain &nbsp;·&nbsp; Akshita &nbsp;·&nbsp; Somya Gupta &nbsp;·&nbsp; Anahita</p>
+  </footer>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script>
+    // Redirect if already logged in
+    auth.onAuthStateChanged(user => {
+      if (user) window.location.href = 'dashboard.html';
+    });
+  </script>
+</body>
+</html>

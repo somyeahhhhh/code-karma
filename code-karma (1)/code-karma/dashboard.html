@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — Code Karma</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body class="page-wrapper">
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Loading dashboard...</p>
+  </div>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="dashboard.html" class="navbar-brand">
+        <div class="logo-icon">CK</div>
+        Code Karma
+      </a>
+      <ul class="navbar-nav" id="user-nav" style="display:none">
+        <li><a href="dashboard.html" class="active">🏠 Dashboard</a></li>
+        <li><a href="submit.html">📤 Submit</a></li>
+        <li><a href="review.html">📝 Review</a></li>
+        <li><a href="karma.html">⚡ Karma</a></li>
+        <li><a href="admin.html" id="nav-admin" class="hidden">🛡 Admin</a></li>
+        <li><span class="karma-badge" id="nav-karma">⚡ 0 karma</span></li>
+        <li><a href="#" onclick="logout();return false;" style="color:var(--red);">
+          Logout (<span id="nav-username"></span>)
+        </a></li>
+      </ul>
+      <ul class="navbar-nav hidden" id="guest-nav">
+        <li><a href="login.html">Login</a></li>
+        <li><a href="register.html" class="btn btn-primary btn-sm">Register</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    <div class="container">
+
+      <!-- Page Header -->
+      <div class="page-header">
+        <h1>👋 Welcome back, <span id="welcome-name" class="text-amber">—</span></h1>
+        <p>Here's your Code Karma activity at a glance.</p>
+      </div>
+
+      <!-- Stats Grid (FR-12) -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">⚡ Karma Balance</div>
+          <div class="stat-value" id="stat-karma">0</div>
+          <div class="stat-sub">Total points earned</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">📤 My Submissions</div>
+          <div class="stat-value" id="stat-subs">0</div>
+          <div class="stat-sub">Code submitted for review</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">📝 Reviews Given</div>
+          <div class="stat-value" id="stat-reviews">0</div>
+          <div class="stat-sub">Peer reviews submitted</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">📬 Pending Reviews</div>
+          <div class="stat-value" id="stat-pending">0</div>
+          <div class="stat-sub"><a href="review.html">Go review →</a></div>
+        </div>
+      </div>
+
+      <!-- Two Column Layout -->
+      <div class="two-col">
+
+        <!-- LEFT: My Submissions (FR-12) -->
+        <div>
+          <div class="card-header" style="padding:0; border:none; margin-bottom:14px;">
+            <span class="card-title">📤 My Submissions</span>
+            <a href="submit.html" class="btn btn-primary btn-sm">+ New</a>
+          </div>
+          <div id="my-submissions-list">
+            <div class="empty-state">
+              <span class="empty-icon">📭</span>
+              <p>No submissions yet.</p>
+              <a href="submit.html" class="btn btn-primary btn-sm">Submit Code</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Pending Reviews Queue (FR-05) -->
+        <div>
+          <div class="card-header" style="padding:0; border:none; margin-bottom:14px;">
+            <span class="card-title">📝 Pending Reviews</span>
+            <a href="review.html" class="btn btn-secondary btn-sm">View All</a>
+          </div>
+          <div id="pending-reviews-list">
+            <div class="empty-state">
+              <span class="empty-icon">✅</span>
+              <p>No pending reviews. Check back later.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Recent Karma Activity -->
+      <div style="margin-top:28px;">
+        <div class="card-header" style="padding:0; border:none; margin-bottom:14px;">
+          <span class="card-title">⚡ Recent Karma Activity</span>
+          <a href="karma.html" class="btn btn-ghost btn-sm">Full History →</a>
+        </div>
+        <div id="recent-karma-list">
+          <div class="empty-state">
+            <span class="empty-icon">📈</span>
+            <p>No karma activity yet. Start reviewing!</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <p>Code Karma &copy; 2025–26 | JIIT Noida, Batch F4</p>
+  </footer>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+
+  <script>
+    // ─── Initialize page with auth guard ───
+    initPage({
+      requireAuth: true,
+      onReady: async (user, profile) => {
+        renderDashboard(user, profile);
+      }
+    });
+
+    async function renderDashboard(user, profile) {
+      // Update welcome name
+      document.getElementById('welcome-name').textContent = profile.displayName || user.email.split('@')[0];
+      document.getElementById('stat-karma').textContent   = profile.karmaBalance || 0;
+
+      // Load data in parallel
+      await Promise.all([
+        loadMySubmissions(user.uid),
+        loadPendingReviews(user.uid),
+        loadRecentKarma(user.uid)
+      ]);
+    }
+
+    // ─── My Submissions (FR-12) ───
+    async function loadMySubmissions(uid) {
+      try {
+        const snap = await db.collection('submissions')
+          .where('submitterUID', '==', uid)
+          .orderBy('submissionDate', 'desc')
+          .limit(5)
+          .get();
+
+        document.getElementById('stat-subs').textContent = snap.size;
+
+        if (snap.empty) return;
+
+        const html = snap.docs.map(doc => {
+          const d = doc.data();
+          return `
+          <div class="submission-item" onclick="window.location='submit.html#${doc.id}'">
+            <div class="submission-info">
+              <div class="submission-title">${escHtml(d.title)}</div>
+              <div class="submission-meta">
+                ${langTag(d.programmingLanguage)}
+                ${statusTag(d.status)}
+                <span class="meta-item">📅 ${formatDate(d.submissionDate)}</span>
+                <span class="meta-item">💬 ${d.reviewCount || 0} review(s)</span>
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+
+        document.getElementById('my-submissions-list').innerHTML = html;
+      } catch (e) {
+        console.error('Submissions load error:', e);
+      }
+    }
+
+    // ─── Pending Reviews for this user (FR-05) ───
+    async function loadPendingReviews(uid) {
+      try {
+        // Submissions where user is an assigned reviewer
+        const snap = await db.collection('submissions')
+          .where('reviewerUIDs', 'array-contains', uid)
+          .where('status', '==', 'under_review')
+          .limit(5)
+          .get();
+
+        // Also check if user has already reviewed each one
+        let pending = 0;
+        const items = [];
+
+        for (const doc of snap.docs) {
+          const d = doc.data();
+          // Check if this user already submitted a review for this submission
+          const reviewSnap = await db.collection('reviews')
+            .where('submissionId', '==', doc.id)
+            .where('reviewerUID',  '==', uid)
+            .get();
+
+          if (reviewSnap.empty) {
+            pending++;
+            items.push({ id: doc.id, data: d });
+          }
+        }
+
+        document.getElementById('stat-pending').textContent = pending;
+        if (items.length === 0) return;
+
+        const html = items.map(({ id, data: d }) => `
+          <div class="submission-item" onclick="window.location='review.html?id=${id}'">
+            <div class="submission-info">
+              <div class="submission-title">${escHtml(d.title)}</div>
+              <div class="submission-meta">
+                ${langTag(d.programmingLanguage)}
+                <span class="meta-item">📅 ${formatDate(d.submissionDate)}</span>
+              </div>
+            </div>
+            <a href="review.html?id=${id}" class="btn btn-primary btn-sm" onclick="event.stopPropagation()">Review →</a>
+          </div>`).join('');
+
+        document.getElementById('pending-reviews-list').innerHTML = html;
+      } catch (e) {
+        console.error('Pending reviews error:', e);
+      }
+    }
+
+    // ─── Recent Karma Transactions (FR-11) ───
+    async function loadRecentKarma(uid) {
+      try {
+        const snap = await db.collection('karmaTransactions')
+          .where('userId', '==', uid)
+          .orderBy('timestamp', 'desc')
+          .limit(4)
+          .get();
+
+        // Count total reviews given
+        const reviewSnap = await db.collection('reviews').where('reviewerUID', '==', uid).get();
+        document.getElementById('stat-reviews').textContent = reviewSnap.size;
+
+        if (snap.empty) return;
+
+        const html = `<div class="karma-log">` + snap.docs.map(doc => {
+          const d = doc.data();
+          const icons = { review_submitted: '📝', review_upvoted: '👍', bonus: '🎁' };
+          return `
+          <div class="karma-entry">
+            <span class="karma-amount positive">+${d.pointsAwarded}</span>
+            <span class="karma-desc">${icons[d.eventType] || '⚡'} ${escHtml(d.description)}</span>
+            <span class="karma-date">${formatDate(d.timestamp)}</span>
+          </div>`;
+        }).join('') + `</div>`;
+
+        document.getElementById('recent-karma-list').innerHTML = html;
+      } catch (e) {
+        console.error('Karma load error:', e);
+      }
+    }
+
+    // ─── Escape HTML helper ───
+    function escHtml(str) {
+      return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Submit Code — Code Karma</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .breadcrumb { font-size:0.8rem; color:var(--text-muted); margin-bottom:24px; }
+    .breadcrumb a { color:var(--text-muted); }
+    .breadcrumb span { color:var(--text-dim); }
+    .form-section { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-lg); padding:28px; margin-bottom:20px; }
+    .form-section-title { font-weight:700; font-size:0.95rem; margin-bottom:18px; display:flex; align-items:center; gap:8px; color:var(--text); }
+    .my-subs-item {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 16px; background:var(--bg3); border-radius:var(--radius);
+      border:1px solid var(--border); margin-bottom:10px;
+    }
+  </style>
+</head>
+<body class="page-wrapper">
+
+  <!-- Loading -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Loading...</p>
+  </div>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="dashboard.html" class="navbar-brand">
+        <div class="logo-icon">CK</div>Code Karma
+      </a>
+      <ul class="navbar-nav" id="user-nav" style="display:none">
+        <li><a href="dashboard.html">🏠 Dashboard</a></li>
+        <li><a href="submit.html" class="active">📤 Submit</a></li>
+        <li><a href="review.html">📝 Review</a></li>
+        <li><a href="karma.html">⚡ Karma</a></li>
+        <li><a href="admin.html" id="nav-admin" class="hidden">🛡 Admin</a></li>
+        <li><span class="karma-badge" id="nav-karma">⚡ 0 karma</span></li>
+        <li><a href="#" onclick="logout();return false;" style="color:var(--red);">
+          Logout (<span id="nav-username"></span>)
+        </a></li>
+      </ul>
+      <ul class="navbar-nav hidden" id="guest-nav"></ul>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+
+      <!-- Breadcrumb -->
+      <div class="breadcrumb">
+        <a href="dashboard.html">Dashboard</a> › <span>Submit Code</span>
+      </div>
+
+      <div class="page-header">
+        <h1>📤 Submit Code for Review</h1>
+        <p>Fill in all fields. Your code will be assigned to up to 3 peer reviewers.</p>
+      </div>
+
+      <!-- Alert -->
+      <div class="alert alert-error hidden" id="form-alert">❌ <span id="alert-msg"></span></div>
+      <div class="alert alert-success hidden" id="success-alert"></div>
+
+      <!-- ── SUBMISSION FORM (FR-03) ── -->
+      <form id="submit-form" novalidate>
+
+        <!-- Section 1: Basic Info -->
+        <div class="form-section">
+          <div class="form-section-title">📋 Submission Details</div>
+
+          <div class="two-col">
+            <div class="form-group">
+              <label for="title">Submission Title</label>
+              <input type="text" id="title" placeholder="e.g. Bubble Sort in Java" maxlength="100" required/>
+              <p class="char-count"><span id="title-count">0</span>/100 characters</p>
+            </div>
+            <div class="form-group">
+              <label for="language">Programming Language</label>
+              <select id="language" required>
+                <option value="">— Select Language —</option>
+                <option value="C">C</option>
+                <option value="C++">C++</option>
+                <option value="Java">Java</option>
+                <option value="Python">Python</option>
+                <option value="JavaScript">JavaScript</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="description">Problem Description
+              <span style="color:var(--text-muted);font-weight:400;text-transform:none;">(minimum 100 characters)</span>
+            </label>
+            <textarea
+              id="description"
+              rows="4"
+              placeholder="Describe the problem you were solving, the algorithm you used, and any specific areas you'd like reviewers to focus on..."
+              required
+            ></textarea>
+            <p class="char-count" id="desc-count">0 / min. 100 characters</p>
+          </div>
+        </div>
+
+        <!-- Section 2: Code -->
+        <div class="form-section">
+          <div class="form-section-title">💻 Code Content</div>
+          <div class="form-group">
+            <label for="code">Paste Your Code Below</label>
+            <textarea
+              id="code"
+              class="code-input"
+              placeholder="// Paste your code here..."
+              required
+            ></textarea>
+            <p class="char-count"><span id="code-count">0</span> characters</p>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div style="display:flex; justify-content:flex-end; gap:12px;">
+          <a href="dashboard.html" class="btn btn-ghost">Cancel</a>
+          <button type="submit" class="btn btn-primary" id="submit-btn">
+            ☁️ Submit for Review
+          </button>
+        </div>
+      </form>
+
+      <!-- ── MY PREVIOUS SUBMISSIONS (FR-12) ── -->
+      <div style="margin-top:40px;">
+        <div class="card-header" style="padding:0;border:none;margin-bottom:14px;">
+          <span class="card-title">📚 My Previous Submissions</span>
+        </div>
+        <div id="prev-submissions">
+          <div class="empty-state">
+            <span class="empty-icon">📭</span>
+            <p>You haven't submitted any code yet.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Code Karma &copy; 2025–26 | JIIT Noida, Batch F4</p>
+  </footer>
+
+  <!-- Received Reviews Modal -->
+  <div class="modal-overlay hidden" id="reviews-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="modal-sub-title">Reviews</span>
+        <button class="modal-close" onclick="document.getElementById('reviews-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div id="modal-reviews-content">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+
+  <script>
+    function escHtml(str) {
+      return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    initPage({
+      requireAuth: true,
+      onReady: (user, profile) => {
+        loadPrevSubmissions(user.uid);
+      }
+    });
+
+    // ─── Live character counters ───
+    document.getElementById('title').addEventListener('input', function() {
+      document.getElementById('title-count').textContent = this.value.length;
+    });
+
+    document.getElementById('description').addEventListener('input', function() {
+      const len = this.value.length;
+      const el  = document.getElementById('desc-count');
+      el.textContent = len + ' / min. 100 characters';
+      el.className   = 'char-count' + (len < 100 ? ' warn' : '');
+    });
+
+    document.getElementById('code').addEventListener('input', function() {
+      document.getElementById('code-count').textContent = this.value.length;
+    });
+
+    // ─── Submit Form Handler (FR-03, FR-04, UC-03) ───
+    document.getElementById('submit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearFieldErrors(document.getElementById('submit-form'));
+      document.getElementById('form-alert').classList.add('hidden');
+      document.getElementById('success-alert').classList.add('hidden');
+
+      const title       = document.getElementById('title').value.trim();
+      const language    = document.getElementById('language').value;
+      const description = document.getElementById('description').value.trim();
+      const code        = document.getElementById('code').value;
+      const btn         = document.getElementById('submit-btn');
+
+      // ── Validation (FR-03) ──
+      let hasError = false;
+      if (!title) {
+        showFieldError(document.getElementById('title'), 'Title is required.');
+        hasError = true;
+      }
+      if (!language) {
+        showFieldError(document.getElementById('language'), 'Please select a programming language.');
+        hasError = true;
+      }
+      if (description.length < 100) {
+        showFieldError(document.getElementById('description'),
+          `Problem description must be at least 100 characters. Currently: ${description.length}`);
+        hasError = true;
+      }
+      if (!code.trim()) {
+        showFieldError(document.getElementById('code'), 'Code content is required.');
+        hasError = true;
+      }
+      if (hasError) return;
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Submitting...';
+
+      try {
+        const user = auth.currentUser;
+
+        // ── Firestore: create submission document (FR-04, UC-03 step 5) ──
+        const docRef = await db.collection('submissions').add({
+          title,
+          programmingLanguage: language,
+          problemDescription:  description,
+          codeContent:         code,
+          submitterUID:        user.uid,
+          submissionDate:      firebase.firestore.FieldValue.serverTimestamp(),
+          status:              'pending_review',
+          reviewerUIDs:        [],
+          reviewCount:         0
+        });
+
+        // ── Assign reviewers (UC-03 step 6) ──
+        const reviewers = await assignReviewers(user.uid, docRef.id);
+
+        // ── Update submitter's submission count ──
+        await db.collection('users').doc(user.uid).update({
+          submissionCount: firebase.firestore.FieldValue.increment(1)
+        });
+
+        // ── Success feedback ──
+        const succEl = document.getElementById('success-alert');
+        succEl.classList.remove('hidden');
+        succEl.innerHTML = `✅ Code submitted successfully! 
+          <strong>Submission ID: ${docRef.id.slice(0,8).toUpperCase()}</strong>. 
+          Assigned to ${reviewers.length} reviewer(s).`;
+
+        document.getElementById('submit-form').reset();
+        document.getElementById('title-count').textContent = '0';
+        document.getElementById('desc-count').textContent  = '0 / min. 100 characters';
+        document.getElementById('code-count').textContent  = '0';
+
+        showToast(`✅ Submitted! Assigned to ${reviewers.length} reviewer(s).`, 'success');
+        loadPrevSubmissions(user.uid);
+
+      } catch (err) {
+        console.error(err);
+        const alertEl = document.getElementById('form-alert');
+        alertEl.classList.remove('hidden');
+        document.getElementById('alert-msg').textContent =
+          'Failed to submit. Please check your connection and try again. (' + (err.message || '') + ')';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '☁️ Submit for Review';
+      }
+    });
+
+    // ─── Load previous submissions (FR-12) ───
+    async function loadPrevSubmissions(uid) {
+      try {
+        const snap = await db.collection('submissions')
+          .where('submitterUID', '==', uid)
+          .orderBy('submissionDate', 'desc')
+          .get();
+
+        if (snap.empty) return;
+
+        const html = snap.docs.map(doc => {
+          const d = doc.data();
+          return `
+          <div class="my-subs-item">
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:0.9rem;margin-bottom:4px;">${escHtml(d.title)}</div>
+              <div class="submission-meta">
+                ${langTag(d.programmingLanguage)}
+                ${statusTag(d.status)}
+                <span class="meta-item">📅 ${formatDate(d.submissionDate)}</span>
+                <span class="meta-item">💬 ${d.reviewCount || 0} review(s)</span>
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="viewReviews('${doc.id}', '${escHtml(d.title)}')">
+              View Reviews
+            </button>
+          </div>`;
+        }).join('');
+
+        document.getElementById('prev-submissions').innerHTML = html;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // ─── View Received Reviews Modal (FR-12, FR-07) ───
+    async function viewReviews(submissionId, title) {
+      document.getElementById('modal-sub-title').textContent = '📝 Reviews for: ' + title;
+      document.getElementById('modal-reviews-content').innerHTML = '<div class="spinner"></div>';
+      document.getElementById('reviews-modal').classList.remove('hidden');
+
+      try {
+        const snap = await db.collection('reviews')
+          .where('submissionId', '==', submissionId)
+          .orderBy('reviewDate', 'desc')
+          .get();
+
+        if (snap.empty) {
+          document.getElementById('modal-reviews-content').innerHTML =
+            '<div class="empty-state"><span class="empty-icon">⏳</span><p>No reviews yet.</p></div>';
+          return;
+        }
+
+        const html = snap.docs.map(doc => {
+          const r = doc.data();
+          const totalFeedback = [r.readabilityComment, r.efficiencyComment,
+            r.correctnessComment, r.documentationComment].filter(Boolean).join(' ');
+          return `
+          <div class="review-card">
+            <div class="review-card-header">
+              <span class="reviewer-anon">🎭 Anonymous Reviewer</span>
+              <span class="star-display">${starDisplay(r.overallRating || 0)}</span>
+            </div>
+            ${r.readabilityComment ? `
+            <div class="review-section">
+              <div class="review-section-label">Readability</div>
+              <div class="review-section-text">${escHtml(r.readabilityComment)}</div>
+            </div>` : ''}
+            ${r.efficiencyComment ? `
+            <div class="review-section">
+              <div class="review-section-label">Efficiency</div>
+              <div class="review-section-text">${escHtml(r.efficiencyComment)}</div>
+            </div>` : ''}
+            ${r.correctnessComment ? `
+            <div class="review-section">
+              <div class="review-section-label">Correctness</div>
+              <div class="review-section-text">${escHtml(r.correctnessComment)}</div>
+            </div>` : ''}
+            ${r.documentationComment ? `
+            <div class="review-section">
+              <div class="review-section-label">Documentation</div>
+              <div class="review-section-text">${escHtml(r.documentationComment)}</div>
+            </div>` : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;">
+              <span class="meta-item">⚡ ${r.karmaAwarded} karma earned &nbsp;·&nbsp; 📅 ${formatDate(r.reviewDate)}</span>
+              <button class="upvote-btn ${r.upvotedBy && r.upvotedBy[currentUser?.uid] ? 'upvoted' : ''}"
+                onclick="upvoteReview('${doc.id}', '${r.reviewerUID}', this)"
+                ${r.upvotedBy && r.upvotedBy[currentUser?.uid] ? 'disabled' : ''}>
+                👍 Helpful (${r.upvoteCount || 0})
+              </button>
+            </div>
+          </div>`;
+        }).join('');
+
+        document.getElementById('modal-reviews-content').innerHTML = html;
+      } catch (e) {
+        console.error(e);
+        document.getElementById('modal-reviews-content').innerHTML =
+          '<div class="alert alert-error">Failed to load reviews.</div>';
+      }
+    }
+
+    // ─── Upvote Review (FR-10) ───
+    async function upvoteReview(reviewId, reviewerUID, btn) {
+      if (!currentUser) return;
+      btn.disabled = true;
+
+      try {
+        const reviewRef = db.collection('reviews').doc(reviewId);
+
+        // Check if already upvoted (prevent double upvotes)
+        const reviewDoc = await reviewRef.get();
+        const data      = reviewDoc.data();
+        if (data.upvotedBy && data.upvotedBy[currentUser.uid]) {
+          showToast('You already upvoted this review.', 'info');
+          return;
+        }
+
+        // Firestore batch: increment upvote + award 3 karma (FR-10)
+        const batch = db.batch();
+        batch.update(reviewRef, {
+          upvoteCount:                          firebase.firestore.FieldValue.increment(1),
+          [`upvotedBy.${currentUser.uid}`]:     true
+        });
+        // Award +3 karma to reviewer
+        batch.update(db.collection('users').doc(reviewerUID), {
+          karmaBalance: firebase.firestore.FieldValue.increment(3)
+        });
+        const txRef = db.collection('karmaTransactions').doc();
+        batch.set(txRef, {
+          transactionId: txRef.id,
+          userId:        reviewerUID,
+          eventType:     'review_upvoted',
+          pointsAwarded: 3,
+          referenceId:   reviewId,
+          description:   'Review upvoted by code author',
+          timestamp:     firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        await batch.commit();
+
+        btn.classList.add('upvoted');
+        btn.textContent = '👍 Helpful (' + ((data.upvoteCount || 0) + 1) + ')';
+        showToast('👍 Upvoted! Reviewer earned +3 karma.', 'success');
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+        showToast('Failed to upvote. Try again.', 'error');
+      }
+    }
+  </script>
+</body>
+</html>
